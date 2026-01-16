@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Voter ID Generator (SaaS)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+/* ================= CSS VARIABLES & RESET ================= */
+:root {
+    --primary: #2563eb;
+    --primary-dark: #1d4ed8;
+    --danger: #ef4444;
+    --success: #10b981;
+    --bg-color: #f8fafc;
+    --surface: #ffffff;
+    --text-main: #1e293b;
+    --text-sub: #64748b;
+    --border: #e2e8f0;
+    --radius: 12px;
+    --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; -webkit-tap-highlight-color: transparent; }
+body { background: var(--bg-color); color: var(--text-main); min-height: 100vh; padding-bottom: 40px; }
+
+/* ================= AUTH CONTAINERS ================= */
+.auth-wrapper {
+    display: flex; justify-content: center; align-items: center; min-height: 90vh; padding: 20px;
+}
+.auth-box {
+    width: 100%; max-width: 400px; background: var(--surface); padding: 30px;
+    border-radius: var(--radius); box-shadow: var(--shadow); text-align: center;
+}
+.auth-box h1 { font-size: 24px; margin-bottom: 10px; color: var(--text-main); }
+.auth-input {
+    width: 100%; padding: 14px; margin-bottom: 15px; border: 1px solid var(--border);
+    border-radius: 8px; font-size: 16px; outline: none; transition: 0.2s; background: #f8fafc;
+}
+.auth-input:focus { border-color: var(--primary); background: #fff; }
+
+.btn {
+    width: 100%; padding: 14px; border: none; border-radius: 8px; font-size: 16px;
+    font-weight: 600; cursor: pointer; transition: 0.2s; display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+.btn-primary { background: var(--primary); color: white; box-shadow: 0 4px 6px rgba(37, 99, 235, 0.2); }
+.btn-primary:active { transform: scale(0.98); }
+.btn-google { background: white; border: 1px solid var(--border); color: var(--text-main); margin-top: 10px; }
+
+/* ================= APP LAYOUT ================= */
+#app-screen, #paywall-screen, #pending-screen { display: none; }
+.container { max-width: 800px; margin: 0 auto; padding: 15px; }
+
+/* Header */
+.app-header {
+    display: flex; justify-content: space-between; align-items: center;
+    background: var(--surface); padding: 15px 20px; border-radius: var(--radius);
+    box-shadow: var(--shadow); margin-bottom: 20px; position: sticky; top: 10px; z-index: 100;
+}
+.user-info { display: flex; flex-direction: column; }
+.user-email { font-size: 12px; color: var(--text-sub); }
+.header-actions { display: flex; gap: 10px; align-items: center; }
+.icon-btn {
+    background: #eff6ff; color: var(--primary); width: 40px; height: 40px;
+    border-radius: 50%; border: none; cursor: pointer; font-size: 18px; display: grid; place-items: center; transition: 0.2s;
+}
+.icon-btn:active { transform: scale(0.9); }
+
+/* Subscription Panel */
+.sub-panel {
+    background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+    border-radius: var(--radius); padding: 15px; margin-bottom: 20px;
+    display: flex; justify-content: space-between; align-items: center; border: 1px solid #bfdbfe;
+}
+.sub-txt h4 { color: #1e40af; font-size: 15px; margin-bottom: 2px; }
+.sub-txt p { color: #3b82f6; font-size: 12px; }
+.timer-badge { background: #fff; color: #1e40af; padding: 4px 8px; border-radius: 6px; font-size: 12px; font-weight: bold; }
+
+/* Form Grid */
+.form-card { background: var(--surface); padding: 20px; border-radius: var(--radius); box-shadow: var(--shadow); }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+.full-width { grid-column: span 2; }
+.input-group { position: relative; }
+.input-group label { display: block; font-size: 12px; color: var(--text-sub); margin-bottom: 5px; font-weight: 600; }
+.form-input {
+    width: 100%; padding: 12px; border: 1px solid var(--border); border-radius: 8px;
+    font-size: 15px; outline: none; transition: border 0.2s;
+}
+.form-input:focus { border-color: var(--primary); }
+textarea.form-input { height: 80px; resize: none; }
+.hindi-ph::placeholder { color: #d946ef; opacity: 0.7; }
+
+/* ================= CARD PREVIEW STYLES ================= */
+.preview-section { margin-top: 30px; display: flex; flex-direction: column; align-items: center; gap: 20px; overflow: hidden; }
+.card-wrapper {
+    width: 420px; height: 260px; position: relative; border-radius: 10px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.15); flex-shrink: 0; background: #fff;
+    color: #000;
+}
+.card-bg { width: 100%; height: 100%; object-fit: cover; border-radius: 10px; }
+
+/* Front Elements */
+.c-text { position: absolute; font-weight: bold; color: #000; white-space: nowrap; }
+.c-photo { position: absolute; left: 10px; top: 90px; width: 120px; height: 150px; border: 2px solid #444; background: #fff; overflow: hidden; }
+.c-photo img { width: 100%; height: 100%; object-fit: cover; }
+.qr-box { position: absolute; left: 25px; top: 60px; width: 100px; display: flex; flex-direction: column; align-items: center; }
+.qr-img { width: 110px; height: 110px; object-fit: contain; background: #fff; }
+
+/* Positioning (Front) */
+.p-epic { left: 12px; top: 68px; font-size: 14px; }
+.p-h-name { left: 140px; top: 120px; font-size: 12.5px; }
+.p-e-name { left: 140px; top: 138px; font-size: 12.5px; }
+.p-h-fath { left: 140px; top: 158px; font-size: 12px; }
+.p-e-fath { left: 140px; top: 175px; font-size: 12px; }
+.p-h-gen { left: 140px; top: 195px; font-size: 11.5px; }
+.p-e-gen { left: 230px; top: 195px; font-size: 11.5px; }
+.p-h-dob { left: 140px; top: 212px; font-size: 11.5px; }
+.p-e-dob { left: 230px; top: 212px; font-size: 11.5px; }
+
+/* Back Side Original Styles */
+.address-section { 
+    position: absolute; left: 160px; top: 18px; width: 240px; font-weight: bold; z-index: 10;
+}
+.h-addr-label, .e-addr-label { 
+    font-size: 12px; font-weight: bold; margin-bottom: 2px; color: #000;
+}
+.h-addr-text, .e-addr-text { 
+    font-size: 13px; font-weight: bold; line-height: 1.2; margin-bottom: 10px; color: #000;
+}
+
+/* Back Elements */
+.p-date { left: 160px; top: 180px; font-size: 13px; }
+.p-epic-back { font-size: 14px; margin-top: -25px; font-weight: bold; color: #000; }
+
+/* History Modal & Refer Modal */
+.modal {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0,0,0,0.5); z-index: 1000; display: none; align-items: flex-end;
+}
+.modal-content {
+    background: #fff; width: 100%; max-width: 600px; margin: 0 auto;
+    border-top-left-radius: 20px; border-top-right-radius: 20px;
+    height: 80vh; display: flex; flex-direction: column; animation: slideUp 0.3s ease;
+}
+.modal-content.small-modal { height: auto; padding-bottom: 30px; }
+
+@keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+.modal-header { padding: 20px; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; }
+.modal-body { flex: 1; overflow-y: auto; padding: 20px; background: #f8fafc; }
+.history-item {
+    background: white; padding: 15px; border-radius: 10px; margin-bottom: 10px;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.05); cursor: pointer; border: 1px solid transparent;
+}
+.history-item:hover { border-color: var(--primary); }
+.h-ep { font-weight: bold; color: var(--primary); font-size: 14px; }
+.h-nm { font-size: 13px; color: var(--text-main); margin-top: 2px; }
+.h-dt { font-size: 11px; color: var(--text-sub); margin-top: 5px; text-align: right; }
+
+/* ================= CUSTOM TOAST POPUP ================= */
+#toast-container {
+    position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+    z-index: 9999; display: flex; flex-direction: column; gap: 10px; width: 90%; max-width: 400px;
+}
+.toast {
+    background: #fff; padding: 15px; border-radius: 8px; box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+    display: flex; align-items: center; gap: 12px; animation: slideDown 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    border-left: 5px solid #333;
+}
+@keyframes slideDown { from { transform: translateY(-20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+.toast.success { border-left-color: var(--success); }
+.toast.error { border-left-color: var(--danger); }
+.toast-icon { font-size: 20px; }
+.toast.success .toast-icon { color: var(--success); }
+.toast.error .toast-icon { color: var(--danger); }
+.toast-msg { font-size: 14px; font-weight: 600; color: #333; }
+
+/* Custom Confirm Modal */
+.confirm-modal {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5);
+    z-index: 2000; display: none; align-items: center; justify-content: center;
+}
+.confirm-box {
+    background: white; width: 90%; max-width: 320px; padding: 25px; border-radius: 15px; text-align: center;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.2); animation: popIn 0.3s ease;
+}
+@keyframes popIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.confirm-btns { display: flex; gap: 10px; margin-top: 20px; }
+
+/* Loader */
+.loader { border: 3px solid #f3f3f3; border-top: 3px solid var(--primary); border-radius: 50%; width: 24px; height: 24px; animation: spin 1s linear infinite; margin: 10px auto; display: none; }
+@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+/* Refer Box Styles */
+.refer-box {
+    background: white; padding: 20px; border-radius: 10px; border: 1px dashed var(--primary);
+    text-align: center; margin-top: 10px;
+}
+.refer-link {
+    background: #f1f5f9; padding: 10px; border-radius: 6px; font-family: monospace;
+    font-size: 13px; color: #333; word-break: break-all; margin: 10px 0;
+}
+
+@media (max-width: 600px) {
+    .form-grid { grid-template-columns: 1fr; } 
+    .full-width { grid-column: span 1; }
+    .card-wrapper { transform: scale(0.75); margin: -30px 0; }
+    .modal-content { height: 85vh; }
+    .modal-content.small-modal { height: auto; }
+}
+</style>
+</head>
+
+<body>
+
+<div id="toast-container"></div>
+
+<div id="confirmModal" class="confirm-modal">
+    <div class="confirm-box">
+        <i class="fas fa-exclamation-triangle" style="font-size: 40px; color: #f59e0b; margin-bottom: 15px;"></i>
+        <h3>Clear History?</h3>
+        <p style="color:#666; font-size:14px; margin-top:5px;">This will permanently delete all saved cards. This action cannot be undone.</p>
+        <div class="confirm-btns">
+            <button onclick="closeConfirm()" class="btn" style="background:#f3f4f6; color:#333;">Cancel</button>
+            <button onclick="confirmClearHistory()" class="btn" style="background:#ef4444; color:white;">Yes, Delete All</button>
+        </div>
+    </div>
+</div>
+
+<div id="login-screen" class="auth-wrapper">
+    <div class="auth-box">
+        <h1>Voter Tool</h1>
+        <p style="color:var(--text-sub); margin-bottom:20px;">Sign in to manage your cards</p>
+        
+        <input type="email" id="emailInput" class="auth-input" placeholder="Email Address">
+        <input type="password" id="passInput" class="auth-input" placeholder="Password">
+        
+        <button id="loginBtn" class="btn btn-primary">Login</button>
+        <button id="signupBtn" class="btn btn-primary" style="display:none; background:#059669;">Create Account</button>
+        
+        <button id="googleBtn" class="btn btn-google">
+            <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" width="18"> Google
+        </button>
+        
+        <div id="loader" class="loader"></div>
+        <div id="toggleAuth" style="margin-top:20px; color:var(--primary); cursor:pointer; font-size:14px; text-decoration: underline;">Create an Account</div>
+    </div>
+</div>
+
+<div id="app-screen">
+    <div class="container">
+        <div class="app-header">
+            <div class="user-info">
+                <span style="font-weight:bold; font-size:16px;">Voter ID Maker</span>
+                <span id="userEmailDisplay" class="user-email"></span>
+            </div>
+            <div class="header-actions">
+                <button onclick="openReferModal()" class="icon-btn" style="color: #f59e0b; background: #fffbeb;"><i class="fas fa-gift"></i></button>
+                <button onclick="openHistory()" class="icon-btn"><i class="fas fa-history"></i></button>
+                <button onclick="logout()" class="icon-btn" style="color:#ef4444; background:#fef2f2;"><i class="fas fa-sign-out-alt"></i></button>
+            </div>
+        </div>
+
+        <div class="sub-panel">
+            <div class="sub-txt">
+                <h4 id="subTitle">Checking Status...</h4>
+                <p id="subDesc">Please wait</p>
+            </div>
+            <div id="timerDisplay" class="timer-badge">--:--</div>
+        </div>
+        <button id="upgradeBtn" class="btn btn-primary" style="margin-bottom:20px; background:#059669; display:none;">Upgrade Plan</button>
+
+        <div class="form-card">
+            <h3 style="margin-bottom:15px;">Enter Details</h3>
+            <div class="form-grid">
+                <div class="input-group"><label>EPIC No.</label><input id="epic" class="form-input" placeholder="ABC1234567"></div>
+                <div class="input-group"><label>Photo</label><input type="file" id="photo" class="form-input" accept="image/*"></div>
+                
+                <div class="input-group"><label>Name (English)</label><input id="userName" class="form-input" placeholder="Rahul Kumar"></div>
+                <div class="input-group"><label>Name (Hindi)</label><input id="nameHindi" class="form-input hindi-ph" placeholder="राहुल कुमार"></div>
+                
+                <div class="input-group"><label>Father (English)</label><input id="fatherName" class="form-input" placeholder="Sohan Kumar"></div>
+                <div class="input-group"><label>Father (Hindi)</label><input id="fatherHindi" class="form-input hindi-ph" placeholder="सोहन कुमार"></div>
+                
+                <div class="input-group"><label>Gender</label><input id="gender" class="form-input" placeholder="Male / Female"></div>
+                <div class="input-group"><label>DOB</label><input id="dob" class="form-input" placeholder="01/01/1990"></div>
+                
+                <div class="full-width input-group"><label>Address (Hindi)</label><textarea id="addrHindi" class="form-input hindi-ph" placeholder="पूरा पता यहाँ लिखें..."></textarea></div>
+                <div class="full-width input-group"><label>Address (English)</label><textarea id="addrEng" class="form-input" placeholder="Full Address here..."></textarea></div>
+                
+                <div class="full-width input-group"><label>Download Date</label><input id="dlDate" class="form-input" placeholder="XX/XX/XXXX"></div>
+            </div>
+            
+            <button class="btn btn-primary" style="margin-top: 20px;" onclick="generateAndSave()">
+                <i class="fas fa-magic"></i> Generate Card
+            </button>
+            
+            <button id="dlPdfBtn" class="btn btn-primary" style="margin-top: 10px; background: #ef4444; display:none;" onclick="downloadPDF()">
+                <i class="fas fa-file-pdf"></i> Download PDF
+            </button>
+        </div>
+
+        <div class="preview-section" id="previewArea" style="display:none;">
+            <div style="font-weight:bold; color:var(--text-sub);">Preview</div>
+            <div class="card-wrapper" id="cardFront">
+                <img src="voter-bg.png" class="card-bg">
+                <div class="c-text p-epic" id="dEpic"></div>
+                <div class="c-photo"><img id="dPhoto"></div>
+                <div class="c-text p-h-name" id="hName"></div>
+                <div class="c-text p-e-name" id="eName"></div>
+                <div class="c-text p-h-fath" id="hFather"></div>
+                <div class="c-text p-e-fath" id="eFather"></div>
+                <div class="c-text p-h-gen" id="hGender"></div>
+                <div class="c-text p-e-gen" id="eGender"></div>
+                <div class="c-text p-h-dob" id="hDob"></div>
+                <div class="c-text p-e-dob" id="eDob"></div>
+            </div>
+            <div class="card-wrapper" id="cardBack">
+                <img src="voter_back.png" class="card-bg">
+                <div class="address-section">
+                    <div class="h-addr-label">पता:</div> <div class="h-addr-text" id="dispAddrHindi"></div>
+                    <div class="e-addr-label">Address:</div> <div class="e-addr-text" id="dispAddrEng"></div>
+                </div>
+                <div class="c-text p-date" id="dispDate"></div>
+                <div class="qr-box"> <img src="qr.jpeg" class="qr-img"> <div class="c-text p-epic-back" id="dispEpicBack"></div> </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="paywall-screen" class="auth-wrapper">
+    <div class="auth-box">
+        <i class="fas fa-lock" style="font-size:40px; color:#ef4444; margin-bottom:10px;"></i>
+        <h1 style="color:#ef4444;">Plan Expired</h1>
+        <p>Subscribe to continue (₹55/month).</p>
+        <a href="https://topmate.io/herox_tech/1884489" target="_blank" class="btn btn-primary" style="margin:20px 0; text-decoration:none;">Pay Now</a>
+        <input id="utrInput" class="auth-input" placeholder="Enter UTR / Transaction ID">
+        <button id="submitUtrBtn" class="btn btn-primary" style="background:#16a34a;">Verify Payment</button>
+    </div>
+</div>
+
+<div id="pending-screen" class="auth-wrapper">
+    <div class="auth-box">
+        <i class="fas fa-hourglass-half" style="font-size:40px; color:#f59e0b; margin-bottom:10px;"></i>
+        <h1>Verification Pending</h1>
+        <p>Your payment is being reviewed.</p>
+        <button onclick="logout()" class="btn" style="margin-top:20px; border:1px solid #ddd;">Logout</button>
+    </div>
+</div>
+
+<div id="historyModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h3>Saved Cards</h3>
+            <div style="display:flex; gap:10px;">
+                <button onclick="showConfirm()" style="background:none; border:none; color:#ef4444; font-size:14px; font-weight:bold; cursor:pointer;">
+                    <i class="fas fa-trash"></i> Clear All
+                </button>
+                <button onclick="closeHistory()" style="background:none; border:none; font-size:20px; cursor:pointer;">&times;</button>
+            </div>
+        </div>
+        <div class="modal-body" id="historyList">
+            <div style="text-align:center; color:#999; margin-top:20px;">Loading history...</div>
+        </div>
+    </div>
+</div>
+
+<div id="referModal" class="modal">
+    <div class="modal-content small-modal">
+        <div class="modal-header">
+            <h3>Refer & Earn</h3>
+            <button onclick="closeReferModal()" style="background:none; border:none; font-size:20px; cursor:pointer;">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div class="refer-box">
+                <i class="fas fa-gift" style="font-size:30px; color:#f59e0b; margin-bottom:10px;"></i>
+                <p>Invite a friend! If they subscribe, you get <b>7 days extra</b>.</p>
+                <div class="refer-link" id="myReferLink">Loading...</div>
+                <button onclick="copyReferLink()" class="btn btn-primary" style="background:#f59e0b;">
+                    <i class="fas fa-copy"></i> Copy Link
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/12.7.0/firebase-app.js";
+  import { getAuth, signInWithPopup, GoogleAuthProvider, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.7.0/firebase-auth.js";
+  import { getFirestore, doc, setDoc, updateDoc, onSnapshot, collection, addDoc, query, orderBy, limit, getDocs, writeBatch } from "https://www.gstatic.com/firebasejs/12.7.0/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyDZLakPR2A5wQ7okDL-L7nCSxJDICiMtEQ",
+    authDomain: "voter-5e759.firebaseapp.com",
+    projectId: "voter-5e759",
+    storageBucket: "voter-5e759.firebasestorage.app",
+    messagingSenderId: "118588658962",
+    appId: "1:118588658962:web:048048d4e8593e95580fcb",
+    measurementId: "G-C6BPLSF9W7"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db = getFirestore(app);
+  const provider = new GoogleAuthProvider();
+
+  // --- 1. CAPTURE REFERRAL CODE ON LOAD ---
+  // If someone comes via ?ref=USER_UID, save it to local storage
+  const urlParams = new URLSearchParams(window.location.search);
+  const refCode = urlParams.get('ref');
+  if (refCode) {
+      localStorage.setItem('referredByCode', refCode);
+      // Clean URL so the user doesn't see it constantly
+      window.history.replaceState({}, document.title, window.location.pathname);
+  }
+
+  // --- GLOBAL VARIABLES ---
+  window.currentUserID = null;
+  let historyData = [];
+
+  // --- CUSTOM TOAST FUNCTION ---
+  window.showToast = (msg, type='info') => {
+      const container = document.getElementById("toast-container");
+      const toast = document.createElement("div");
+      toast.className = `toast ${type}`;
+      
+      let icon = 'fa-info-circle';
+      if(type==='success') icon = 'fa-check-circle';
+      if(type==='error') icon = 'fa-exclamation-circle';
+      
+      toast.innerHTML = `
+          <div class="toast-icon"><i class="fas ${icon}"></i></div>
+          <div class="toast-msg">${msg}</div>
+      `;
+      
+      container.appendChild(toast);
+      
+      // Auto remove
+      setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transform = 'translateY(-20px)';
+          setTimeout(() => toast.remove(), 300);
+      }, 3000);
+  }
+
+  // --- AUTH LOGIC ---
+  const loader = document.getElementById("loader");
+  const handleAuth = (method) => {
+    const email = document.getElementById("emailInput").value;
+    const pass = document.getElementById("passInput").value;
+    if(!email || !pass) return showToast("Please fill all fields", "error");
+    loader.style.display="block";
+    method(auth, email, pass).catch(err => { 
+        showToast(err.message, "error"); 
+        loader.style.display="none"; 
+    });
+  };
+
+  document.getElementById("loginBtn").addEventListener("click", () => handleAuth(signInWithEmailAndPassword));
+  document.getElementById("signupBtn").addEventListener("click", () => handleAuth(createUserWithEmailAndPassword));
+  document.getElementById("googleBtn").addEventListener("click", () => {
+    loader.style.display="block";
+    signInWithPopup(auth, provider).catch(err => { 
+        showToast(err.message, "error"); 
+        loader.style.display="none"; 
+    });
+  });
+
+  document.getElementById("toggleAuth").addEventListener("click", (e) => {
+      let isLogin = document.getElementById("loginBtn").style.display !== "none";
+      document.getElementById("loginBtn").style.display = !isLogin ? "flex" : "none";
+      document.getElementById("signupBtn").style.display = !isLogin ? "none" : "flex";
+      e.target.innerText = !isLogin ? "Create an Account" : "Back to Login";
+  });
+
+  window.logout = () => signOut(auth).then(() => location.reload());
+
+  // --- STATE MANAGEMENT ---
+  onAuthStateChanged(auth, (user) => {
+    if (user) {
+        window.currentUserID = user.uid;
+        document.getElementById("userEmailDisplay").innerText = user.email;
+        startDocListener(user);
+    } else {
+        showScreen("login-screen");
+    }
+  });
+
+  function showScreen(id) {
+      document.querySelectorAll('.auth-wrapper, #app-screen').forEach(el => el.style.display = 'none');
+      document.getElementById(id).style.display = id === "app-screen" ? "block" : "flex";
+      loader.style.display = "none";
+  }
+
+  function startDocListener(user) {
+      const userRef = doc(db, "users", user.uid);
+      onSnapshot(userRef, async (docSnap) => {
+          const now = Date.now();
+          if (!docSnap.exists()) {
+              // --- 2. CHECK IF REFERRED DURING SIGNUP ---
+              const referredBy = localStorage.getItem('referredByCode');
+              
+              const newUserData = { 
+                  email: user.email, 
+                  joinedAt: now, 
+                  subscriptionExpiry: 0 
+              };
+
+              // If referred, save the referrer's UID in this user's doc
+              // ADMIN: Check this field when they pay to reward the referrer!
+              if(referredBy && referredBy !== user.uid) {
+                  newUserData.referredBy = referredBy;
+              }
+
+              await setDoc(userRef, newUserData);
+              
+              // Clear code so it doesn't stick
+              localStorage.removeItem('referredByCode');
+          } else {
+              const data = docSnap.data();
+              const trialEnd = data.joinedAt + 86400000; 
+              const subEnd = data.subscriptionExpiry || 0;
+              const payStatus = data.paymentStatus || "none";
+
+              if (subEnd > now) {
+                  updateStatus("Premium Active", subEnd, "PREMIUM");
+                  showScreen("app-screen");
+              } else if (payStatus === "pending") {
+                  showScreen("pending-screen");
+              } else if (now < trialEnd) {
+                  updateStatus("Free Trial", trialEnd, "TRIAL");
+                  showScreen("app-screen");
+              } else {
+                  showScreen("paywall-screen");
+              }
+          }
+      });
+  }
+
+  function updateStatus(text, time, type) {
+      document.getElementById("subTitle").innerText = text;
+      document.getElementById("subDesc").innerText = type === "PREMIUM" ? "Full Access" : "Expires in 24h";
+      document.getElementById("upgradeBtn").style.display = type === "TRIAL" ? "block" : "none";
+      
+      const badge = document.getElementById("timerDisplay");
+      setInterval(() => {
+          const diff = time - Date.now();
+          if(diff <= 0) return badge.innerText = "Expired";
+          const h = Math.floor((diff / (1000*60*60)) % 24);
+          const m = Math.floor((diff / (1000*60)) % 60);
+          const d = Math.floor(diff / (1000*60*60*24));
+          badge.innerText = d > 0 ? `${d}d ${h}h` : `${h}h ${m}m`;
+          badge.style.color = type === "PREMIUM" ? "#16a34a" : "#ca8a04";
+      }, 1000);
+  }
+
+  // --- UTR SUBMISSION ---
+  document.getElementById("submitUtrBtn").addEventListener("click", async () => {
+      const utr = document.getElementById("utrInput").value;
+      if(utr.length < 5) return showToast("Invalid UTR", "error");
+      
+      await updateDoc(doc(db, "users", auth.currentUser.uid), {
+          paymentStatus: "pending", utrNumber: utr, submittedAt: Date.now()
+      });
+      showToast("Payment submitted for review", "success");
+  });
+  document.getElementById("upgradeBtn").addEventListener("click", () => showScreen("paywall-screen"));
+
+  // --- HISTORY LOGIC ---
+  window.generateAndSave = async function() {
+      generateCardUI();
+      if(!window.currentUserID) return;
+      
+      const formData = {
+          epic: document.getElementById("epic").value,
+          userName: document.getElementById("userName").value,
+          nameHindi: document.getElementById("nameHindi").value,
+          fatherName: document.getElementById("fatherName").value,
+          fatherHindi: document.getElementById("fatherHindi").value,
+          gender: document.getElementById("gender").value,
+          dob: document.getElementById("dob").value,
+          addrHindi: document.getElementById("addrHindi").value,
+          addrEng: document.getElementById("addrEng").value,
+          dlDate: document.getElementById("dlDate").value,
+          timestamp: Date.now()
+      };
+
+      try {
+          const histRef = collection(db, `users/${window.currentUserID}/history`);
+          await addDoc(histRef, formData);
+          showToast("Card saved to history", "success");
+      } catch(e) {
+          console.error("Save error", e);
+      }
+  };
+
+  window.openHistory = async function() {
+      document.getElementById("historyModal").style.display = "flex";
+      const listDiv = document.getElementById("historyList");
+      listDiv.innerHTML = '<div class="loader" style="display:block"></div>';
+
+      if(!window.currentUserID) return;
+
+      try {
+          const q = query(collection(db, `users/${window.currentUserID}/history`), orderBy("timestamp", "desc"));
+          const snap = await getDocs(q);
+          
+          listDiv.innerHTML = "";
+          window.historyData = []; 
+
+          if(snap.empty) {
+              listDiv.innerHTML = "<p style='text-align:center;color:#888'>No history found.</p>";
+              return;
+          }
+
+          snap.forEach(doc => {
+              const d = doc.data();
+              const id = doc.id;
+              window.historyData[id] = d; 
+              
+              const dateStr = new Date(d.timestamp).toLocaleDateString();
+              const item = document.createElement("div");
+              item.className = "history-item";
+              item.innerHTML = `
+                  <div class="h-ep">${d.epic || "No EPIC"}</div>
+                  <div class="h-nm">${d.userName}</div>
+                  <div class="h-dt">${dateStr}</div>
+              `;
+              item.onclick = () => fillFormFromHistory(id);
+              listDiv.appendChild(item);
+          });
+
+      } catch(e) {
+          listDiv.innerHTML = "Error loading history.";
+      }
+  }
+
+  // --- DELETE ALL HISTORY LOGIC ---
+  window.confirmClearHistory = async function() {
+      if(!window.currentUserID) return;
+      const btn = document.querySelector("#confirmModal .btn[onclick*='confirmClearHistory']");
+      btn.innerHTML = "Deleting...";
+      
+      try {
+          const batch = writeBatch(db);
+          const q = query(collection(db, `users/${window.currentUserID}/history`));
+          const snap = await getDocs(q);
+          
+          snap.forEach(doc => {
+              batch.delete(doc.ref);
+          });
+          
+          await batch.commit();
+          
+          showToast("History deleted successfully", "success");
+          document.getElementById("historyList").innerHTML = "<p style='text-align:center;color:#888'>No history found.</p>";
+          closeConfirm();
+          
+      } catch(e) {
+          showToast("Failed to delete history", "error");
+      } finally {
+          btn.innerHTML = "Yes, Delete All";
+      }
+  }
+
+</script>
+
+<script>
+// --- UI, PDF & MODAL LOGIC (Standard JS) ---
+
+function closeHistory() {
+    document.getElementById("historyModal").style.display = "none";
+}
+
+function showConfirm() {
+    document.getElementById("confirmModal").style.display = "flex";
+}
+
+function closeConfirm() {
+    document.getElementById("confirmModal").style.display = "none";
+}
+
+// --- NEW REFERRAL FUNCTIONS ---
+function openReferModal() {
+    document.getElementById("referModal").style.display = "flex";
+    if(window.currentUserID) {
+        // Construct link based on current domain + user ID
+        const link = window.location.origin + window.location.pathname + "?ref=" + window.currentUserID;
+        document.getElementById("myReferLink").innerText = link;
+    }
+}
+
+function closeReferModal() {
+    document.getElementById("referModal").style.display = "none";
+}
+
+function copyReferLink() {
+    const txt = document.getElementById("myReferLink").innerText;
+    if(txt === "Loading...") return;
+    
+    navigator.clipboard.writeText(txt).then(() => {
+        window.showToast("Link copied to clipboard!", "success");
+    }).catch(() => {
+        window.showToast("Failed to copy link", "error");
+    });
+}
+
+function fillFormFromHistory(id) {
+    const data = window.historyData[id];
+    if(!data) return;
+
+    document.getElementById("epic").value = data.epic || "";
+    document.getElementById("userName").value = data.userName || "";
+    document.getElementById("nameHindi").value = data.nameHindi || "";
+    document.getElementById("fatherName").value = data.fatherName || "";
+    document.getElementById("fatherHindi").value = data.fatherHindi || "";
+    document.getElementById("gender").value = data.gender || "";
+    document.getElementById("dob").value = data.dob || "";
+    document.getElementById("addrHindi").value = data.addrHindi || "";
+    document.getElementById("addrEng").value = data.addrEng || "";
+    document.getElementById("dlDate").value = data.dlDate || "";
+
+    closeHistory();
+    generateCardUI(); 
+    window.showToast("Data restored from history", "success");
+}
+
+function generateCardUI(){
+    document.getElementById("previewArea").style.display = "flex";
+    document.getElementById("dlPdfBtn").style.display = "flex";
+    
+    const get = id => document.getElementById(id).value;
+    const set = (id, val) => document.getElementById(id).innerText = val;
+    
+    set("dEpic", get("epic"));
+    set("hName", "नाम : " + get("nameHindi")); 
+    set("eName", "Name : " + get("userName"));
+    set("hFather", "पिता का नाम : " + get("fatherHindi")); 
+    set("eFather", "Father's Name : " + get("fatherName"));
+    set("hGender", "लिंग / Gender :"); set("eGender", get("gender"));
+    set("hDob", "जन्म तिथि / DOB :"); set("eDob", get("dob"));
+    
+    set("dispAddrHindi", get("addrHindi")); 
+    set("dispAddrEng", get("addrEng"));
+    
+    set("dispDate", get("dlDate") ? "Date : " + get("dlDate") : "");
+    set("dispEpicBack", get("epic"));
+
+    const file = document.getElementById("photo").files[0];
+    if(file){ 
+        const r = new FileReader(); 
+        r.onload = () => document.getElementById("dPhoto").src = r.result; 
+        r.readAsDataURL(file); 
+    }
+    
+    if(window.innerWidth < 600) {
+        document.getElementById("previewArea").scrollIntoView({ behavior: 'smooth' });
+    }
+}
+
+async function downloadPDF() {
+    const btn = document.getElementById("dlPdfBtn");
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generating...';
+    btn.disabled = true;
+
+    try {
+        const { jsPDF } = window.jspdf;
+        const front = document.getElementById('cardFront');
+        const back = document.getElementById('cardBack');
+
+        // Capture settings
+        const opts = { scale: 3, useCORS: true, backgroundColor: null };
+        
+        // Reset transform for clean capture
+        const orgTransform = front.style.transform;
+        const orgMargin = front.style.margin;
+        
+        front.style.transform = "scale(1)"; front.style.margin = "0";
+        back.style.transform = "scale(1)"; back.style.margin = "0";
+
+        const canvas1 = await html2canvas(front, opts);
+        const canvas2 = await html2canvas(back, opts);
+
+        // Restore styles
+        front.style.transform = orgTransform; front.style.margin = orgMargin;
+        back.style.transform = orgTransform; back.style.margin = orgMargin;
+
+        const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: [85.6, 54] });
+        pdf.addImage(canvas1.toDataURL('image/png'), 'PNG', 0, 0, 85.6, 54);
+        pdf.addPage();
+        pdf.addImage(canvas2.toDataURL('image/png'), 'PNG', 0, 0, 85.6, 54);
+        
+        pdf.save('voter-id-card.pdf');
+        window.showToast("PDF downloaded successfully", "success");
+    } catch (error) {
+        window.showToast("Error generating PDF", "error");
+    }
+
+    btn.innerHTML = '<i class="fas fa-file-pdf"></i> Download PDF';
+    btn.disabled = false;
+}
+</script>
+
+</body>
+</html>
